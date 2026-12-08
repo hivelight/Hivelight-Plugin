@@ -119,6 +119,7 @@ The workflow chunk (`workflow/0.0.25/static/js/444.15ed5287.chunk.js`) reveals t
 | ✅ | Tag matter (bulk set) | `POST /v1/matters/{ids}/tag` | Body: `{data:{type:"matter", attributes:{tags:[...]}}}`. |
 | ✅ | Untag matter | `DELETE /v1/matters/{id}/tag/{tagId}` | |
 | ✅ | Untag task | `DELETE /v1/tasks/{id}/tags/{tagId}` | |
+| ✅ | List matters (application API) | `GET /v1/matters?from=0&size=100` | Returns matters from **every workspace the user belongs to**, not just the active one. For bulk work use `c.matters.list_in_workspace()`, which paginates and filters to the active workspace. |
 | ✅ | List milestones on matter | `GET /v1/milestones?matterId=<id>` | Returns all milestones on a matter with status, pending/in-progress counts, target/due dates. |
 | ✅ | List tasks on milestone | `GET /v1/tasks?matterId=<m>&milestoneId=<ms>&assignees=&dateFrom=&dateInterval=&dateTo=&from=&reviewers=&status=&priorityOnly=&readyOnly=&size=100&sort=&tags=&tz=<tz>&workspaceId=` | All filter params are present even if empty. |
 | ✅ | Get task | `GET /v1/tasks/{taskId}` | Full task with description, assignees, etc. |

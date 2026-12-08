@@ -40,7 +40,7 @@ python hivelight/skills/hivelight/lib/setup.py
 
 ### Option B — from the zip (for external recipients)
 
-Send them `dist/hivelight-plugin-0.1.0-external.zip`. They unzip it and double-click the installer
+Send them `dist/hivelight-plugin-0.1.1-external.zip`. They unzip it and double-click the installer
 that matches their machine (`install.bat` on Windows, `install.command` on macOS, `bash install.sh`
 on Linux). The installer registers a local marketplace, installs the plugin, installs the Python
 dependencies, and opens a browser for the one-time login.
@@ -76,4 +76,4 @@ outbound calls.
 
 ## Version
 
-`0.1.0` — see [`hivelight/.claude-plugin/plugin.json`](hivelight/.claude-plugin/plugin.json).
+`0.1.1` — see [`hivelight/.claude-plugin/plugin.json`](hivelight/.claude-plugin/plugin.json).

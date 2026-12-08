@@ -1,4 +1,4 @@
-"""Scan every active matter in the configured workspace; report overdue + target-stale counts."""
+"""Scan every active matter in the active workspace; report overdue + target-stale counts."""
 import datetime as dt, time
 from hivelight import HivelightClient
 
@@ -10,24 +10,12 @@ DAY = 86_400_000
 def f(x): return dt.datetime.utcfromtimestamp(x/1000).strftime("%Y-%m-%d") if x else "----------"
 
 
-matters = []
-page = 0
-size = 100
-while True:
-    batch = c.internal_call("GET", "/v1/matters", query={"from": page * size, "size": size}).get("data", [])
-    if not batch:
-        break
-    matters.extend(batch)
-    if len(batch) < size:
-        break
-    page += 1
-print(f"Total matters in workspace (paginated): {len(matters)}\n")
+matters = c.matters.list_in_workspace()  # active workspace only, excludes archived
+print(f"Active matters in workspace: {len(matters)}\n")
 
 rows = []
 for m in matters:
     a = m.get("attributes", {})
-    if a.get("is-archived"):
-        continue
     mid = m["id"]
     name = (a.get("name") or "?").encode("ascii", "replace").decode("ascii")
     try:

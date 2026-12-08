@@ -14,21 +14,10 @@ def f(x): return dt.datetime.utcfromtimestamp(x/1000).strftime("%Y-%m-%d") if x 
 def ascii_(s): return (s or "").encode("ascii", "replace").decode("ascii")
 
 
-# Paginated matter list
-matters, page, size = [], 0, 100
-while True:
-    batch = c.internal_call("GET", "/v1/matters", query={"from": page * size, "size": size}).get("data", [])
-    if not batch:
-        break
-    matters.extend(batch)
-    if len(batch) < size:
-        break
-    page += 1
+matters = c.matters.list_in_workspace()  # active workspace only, excludes archived
 
 fixed = err = 0
 for m in matters:
-    if m.get("attributes", {}).get("is-archived"):
-        continue
     mid = m["id"]
     mname = ascii_(m.get("attributes", {}).get("name"))
     try:

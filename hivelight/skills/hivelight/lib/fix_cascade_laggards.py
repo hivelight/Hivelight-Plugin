@@ -21,6 +21,11 @@ def main(also_fix_done_tasks: bool = False):
     c = HivelightClient()  # uses default workspace from ~/.config/hivelight-skill/config.json
     with open("shift_plan_all.json", "r", encoding="utf-8") as f_in:
         plan_doc = json.load(f_in)
+    if not c.workspace_id or plan_doc.get("workspace_id") != c.workspace_id:
+        raise SystemExit(
+            f"Refusing to run: plan is for workspace {plan_doc.get('workspace_id')!r}, "
+            f"active workspace is {c.workspace_id!r}. Re-run shift_all_overdue.py to make a new plan."
+        )
     now_ms = int(time.time() * 1000)
     delta_by_matter = {p["matter_id"]: p["delta_ms"] for p in plan_doc["plan"]}
 

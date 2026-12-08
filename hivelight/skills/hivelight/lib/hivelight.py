@@ -460,6 +460,33 @@ class _Matters:
         """List all matters in the active workspace. Public API."""
         return self._c.public_call("GET", "/v1/matters")
 
+    def list_in_workspace(self, *, include_archived: bool = False) -> list[dict]:
+        """List every matter in the active workspace via the internal API (paginated).
+
+        The internal ``GET /v1/matters`` returns matters from ALL workspaces the
+        user belongs to, so results are filtered on workspace id here. Use this,
+        never the raw endpoint, as the starting point for bulk operations.
+        """
+        workspace_id = self._c.workspace_id
+        if not workspace_id:
+            raise HivelightError("No active workspace set; refusing to list matters across workspaces.")
+        out: dict[str, dict] = {}
+        start, size = 0, 100
+        while True:
+            batch = self._c.internal_call(
+                "GET", "/v1/matters", query={"from": start, "size": size}
+            ).get("data", [])
+            for m in batch:
+                a = m.get("attributes", {})
+                if (a.get("workspaceId") or a.get("workspace-id")) != workspace_id:
+                    continue
+                if not include_archived and (a.get("isArchived") or a.get("is-archived")):
+                    continue
+                out[m["id"]] = m
+            if len(batch) < size:
+                return list(out.values())
+            start += size
+
     def get(self, matter_id: str) -> dict:
         """Get a single matter."""
         return self._c.public_call("GET", "/v1/matters/{id}", path_params={"id": matter_id})

@@ -1,5 +1,6 @@
-"""Find every active matter in the configured workspace with overdue milestones, then for
-each: pick a random new date for the earliest milestone in [TODAY+14d, TODAY+56d],
+"""Find every active matter in the default workspace with overdue (non-DONE)
+milestones, then for each: pick a random new date for the earliest non-DONE
+milestone in [TODAY+14d, TODAY+56d],
 compute the delta, and shift every dated milestone (and its tasks) by that delta.
 
 Uses the now-corrected lib (offset in ms) and the validated single-milestone
@@ -27,20 +28,8 @@ def f(x): return dt.datetime.utcfromtimestamp(x / 1000).strftime("%Y-%m-%d") if 
 def ascii_(s): return (s or "").encode("ascii", "replace").decode("ascii")
 
 
-def list_all_matters(c: HivelightClient) -> list[dict]:
-    out, page, size = [], 0, 100
-    while True:
-        batch = c.internal_call("GET", "/v1/matters", query={"from": page * size, "size": size}).get("data", [])
-        if not batch:
-            break
-        out.extend(batch)
-        if len(batch) < size:
-            break
-        page += 1
-    return out
-
-
-def main(apply_changes: bool, only_matter_id: Optional[str] = None) -> None:
+def main(apply_changes: bool, only_matter_id: Optional[str] = None,
+         plan_out: str = "shift_plan_all.json") -> None:
     random.seed(RANDOM_SEED)
     c = HivelightClient()  # uses default workspace from ~/.config/hivelight-skill/config.json
     now_ms = int(time.time() * 1000)
@@ -52,11 +41,10 @@ def main(apply_changes: bool, only_matter_id: Optional[str] = None) -> None:
     print(f"Mode: {'APPLY' if apply_changes else 'DRY-RUN'}")
     print()
 
-    matters = list_all_matters(c)
+    active = c.matters.list_in_workspace()
     if only_matter_id:
-        matters = [m for m in matters if m["id"] == only_matter_id]
-    active = [m for m in matters if not m.get("attributes", {}).get("is-archived")]
-    print(f"Total matters: {len(matters)}  Active: {len(active)}")
+        active = [m for m in active if m["id"] == only_matter_id]
+    print(f"Workspace: {c.workspace_id}  Active matters: {len(active)}")
 
     plan = []
     for m in active:
@@ -67,7 +55,11 @@ def main(apply_changes: bool, only_matter_id: Optional[str] = None) -> None:
         except Exception as e:
             print(f"[skip] {mname}: milestones list error: {e}")
             continue
-        dated = [x for x in ms_list if x["attributes"].get("due-date") is not None]
+        # DONE milestones keep their completion dates (cascade skips them), so
+        # they neither count as overdue nor serve as the anchor.
+        dated = [x for x in ms_list
+                 if x["attributes"].get("due-date") is not None
+                 and x["attributes"].get("status") != "DONE"]
         if not dated:
             continue
         dated.sort(key=lambda x: x["attributes"]["due-date"])
@@ -103,10 +95,10 @@ def main(apply_changes: bool, only_matter_id: Optional[str] = None) -> None:
         print(f"{i:>3}  {p['matter_name'][:31]:<32} {p['earliest_ms_name'][:25]:<26} {f(p['old_anchor_due_ms']):<12} {f(p['new_anchor_due_ms']):<12}  {p['delta_days_approx']:>6}  {p['ms_dated']:>3}/{p['ms_overdue']:>3}")
 
     # Save plan
-    plan_path = "shift_plan_all.json"
+    plan_path = plan_out
     plan_serializable = [{k: v for k, v in p.items() if k != "ms_objs"} for p in plan]
     with open(plan_path, "w", encoding="utf-8") as fout:
-        json.dump({"seed": RANDOM_SEED, "today_ms": today_ms, "plan": plan_serializable}, fout, indent=2)
+        json.dump({"workspace_id": c.workspace_id, "seed": RANDOM_SEED, "today_ms": today_ms, "plan": plan_serializable}, fout, indent=2)
     print(f"\nPlan saved to {plan_path}")
 
     if not apply_changes:
@@ -153,5 +145,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--apply", action="store_true", help="Apply changes (default: dry-run only)")
     ap.add_argument("--matter", help="Restrict to a single matter id (for testing)")
+    ap.add_argument("--plan-out", default="shift_plan_all.json", help="Where to write the plan JSON")
     args = ap.parse_args()
-    main(apply_changes=args.apply, only_matter_id=args.matter)
+    main(apply_changes=args.apply, only_matter_id=args.matter, plan_out=args.plan_out)
